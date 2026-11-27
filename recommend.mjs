@@ -48,10 +48,13 @@ export function lastSetDates(events,branch,before){
 }
 
 // from~until 사이에서 오늘(today) 이후의 빈 자리에 추천 일정을 만듭니다.
-export function recommend(events,{from,until,today}){
- const start=from>today?from:today,result=[];
- for(const branch of Object.keys(BRANCHES)){
-  const cycle=branchCycle(events,branch),candidates=[];
+// 세팅은 하루에 한 곳만 합니다. 그래서 날짜마다 추천은 1개이고, 실제 일정이 시작하는 날·공휴일(holiday)은 비웁니다.
+// 같은 날 여러 지점이 겹치면 세팅한 지 가장 오래된 섹터의 지점을 고릅니다.
+export function recommend(events,{from,until,today,holiday=()=>false}){
+ const start=from>today?from:today,candidates=[],cycles={};
+ const branches=Object.keys(BRANCHES);
+ for(const branch of branches){
+  const cycle=cycles[branch]=branchCycle(events,branch);
   for(const slot of cycle.slots){
    const dates=slot.dates;
    dates.forEach((a,i)=>{
@@ -63,28 +66,36 @@ export function recommend(events,{from,until,today}){
      if(day<start)continue;
      const end=iso(t+slot.duration*DAY);
      if(events.some(e=>e.branch===branch&&e.start<=end&&e.end>=day))continue;
-     candidates.push({start:day,end,interval:slot.interval});
+     candidates.push({branch,start:day,end,interval:slot.interval});
     }
    });
   }
-  candidates.sort((a,b)=>a.start.localeCompare(b.start));
-  const picked=[];
-  for(const c of candidates){
-   const pool=[...events,...picked];
-   const last=lastSetDates(pool,branch,c.start);
-   // 곧(한 주기 안에) 실제로 잡혀 있는 섹터는 고르지 않습니다.
-   const soon=new Set(events.filter(e=>e.branch===branch&&e.start>=c.start&&date(e.start)-date(c.start)<=c.interval*DAY).flatMap(e=>splitSector(e.sector,branch)));
-   const order=baseSectors(branch);
-   const options=order.filter(s=>!soon.has(s));
-   if(!options.length)continue;
-   options.sort((a,b)=>(last[a]??'')<(last[b]??'')?-1:(last[a]??'')>(last[b]??'')?1:order.indexOf(a)-order.indexOf(b));
-   const sector=options[0];
-   const since=last[sector]?Math.round((date(c.start)-date(last[sector]))/DAY):null;
-   picked.push({id:`rec:${branch}:${c.start}`,recommended:true,branch,sector,start:c.start,end:c.end,time:cycle.time,note:cycle.note,since});
-  }
-  result.push(...picked);
  }
- return result.sort((a,b)=>a.start.localeCompare(b.start)||a.branch.localeCompare(b.branch));
+ const busy=new Set(events.map(e=>e.start)),picked=[];
+ const offDay=c=>{for(let t=date(c.start);t<=date(c.end);t+=DAY)if(holiday(iso(t)))return true;return false;};
+ const byDay=new Map();
+ for(const c of candidates)(byDay.get(c.start)??byDay.set(c.start,[]).get(c.start)).push(c);
+ for(const day of [...byDay.keys()].sort()){
+  if(busy.has(day))continue;
+  const options=[];
+  for(const c of byDay.get(day)){
+   if(offDay(c)||picked.some(p=>p.branch===c.branch&&p.start<=c.end&&p.end>=c.start))continue;
+   const pool=[...events,...picked],last=lastSetDates(pool,c.branch,c.start);
+   // 곧(한 주기 안에) 실제로 잡혀 있는 섹터는 고르지 않습니다.
+   const soon=new Set(events.filter(e=>e.branch===c.branch&&e.start>=c.start&&date(e.start)-date(c.start)<=c.interval*DAY).flatMap(e=>splitSector(e.sector,c.branch)));
+   const order=baseSectors(c.branch),sectors=order.filter(s=>!soon.has(s));
+   if(!sectors.length)continue;
+   sectors.sort((a,b)=>(last[a]??'')<(last[b]??'')?-1:(last[a]??'')>(last[b]??'')?1:order.indexOf(a)-order.indexOf(b));
+   const sector=sectors[0],since=last[sector]?Math.round((date(c.start)-date(last[sector]))/DAY):null;
+   options.push({...c,sector,since});
+  }
+  if(!options.length)continue;
+  // 한 번도 세팅 안 한 섹터(since=null)가 가장 먼저, 다음은 오래된 순, 같으면 지점 순서
+  options.sort((a,b)=>(b.since??Infinity)-(a.since??Infinity)||branches.indexOf(a.branch)-branches.indexOf(b.branch));
+  const o=options[0];
+  picked.push({id:`rec:${o.branch}:${o.start}`,recommended:true,branch:o.branch,sector:o.sector,start:o.start,end:o.end,time:cycles[o.branch].time,note:cycles[o.branch].note,since:o.since});
+ }
+ return picked.sort((a,b)=>a.start.localeCompare(b.start)||a.branch.localeCompare(b.branch));
 }
 
 // 사람이 읽는 주기 설명. 예: '남천점 · 월·수 · 2주 간격'

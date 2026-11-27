@@ -37,6 +37,21 @@ test('recommends the oldest sector after today in empty slots only',()=>{
  assert.deepEqual(recommend(bus,{from:'2026-10-01',until:'2026-11-20',today:'2026-11-20'}).map(r=>r.start),[]);
 });
 
+test('one recommendation per day, none on busy days or holidays',()=>{
+ // 서면점도 월요일 2주 간격으로 부산대점과 같은 날 추천이 겹침
+ const seo=[ev('서면점','해피','2026-10-05'),ev('서면점','캐슬','2026-10-19'),ev('서면점','락랜드','2026-11-02')];
+ const recs=recommend([...bus,...seo],{from:'2026-11-01',until:'2026-12-31',today:'2026-11-10'});
+ const days=recs.map(r=>r.start);
+ assert.equal(new Set(days).size,days.length);
+ assert.deepEqual(days,['2026-11-16','2026-11-30','2026-12-14','2026-12-28']);
+ // 다른 지점 실제 일정이 시작하는 날은 비움
+ const busy=recommend([...bus,ev('남천점','레드','2026-11-16')],{from:'2026-11-01',until:'2026-11-20',today:'2026-11-10'});
+ assert.deepEqual(busy,[]);
+ // 공휴일(세팅 기간 안 하루라도)은 비우고, 다음 추천이 그 섹터를 이어받음
+ const off=recommend(bus,{from:'2026-11-01',until:'2026-12-20',today:'2026-11-10',holiday:d=>d==='2026-11-17'});
+ assert.deepEqual(off.map(r=>[r.sector,r.start]),[['비숍','2026-11-30'],['아이스버그','2026-12-14']]);
+});
+
 test('drafts hold only that month and diff against real events',async()=>{
  const a=ev('남천점','레드','2026-12-02'),b=ev('남천점','화이트','2026-12-07');
  const row={id:'2026-12:A',month:'2026-12',slot:'A',events:[a,b]};

@@ -276,7 +276,7 @@ function renderMonth(view){
  const {year,month,ctx,overlay}=view;
  const days=view.days=calendarDays(year,month);
  // 추천은 오늘부터 이어서 계산해야 달마다 순서가 같습니다. 추천 카드는 화면에서만 보입니다. PNG 저장 중(view.exporting)에는 빼고 그립니다.
- view.recs=showRecommend&&!view.exporting?recommend(view.events,{from:TODAY,until:days[34],today:TODAY}).filter(r=>r.end>=days[0]):[];
+ view.recs=showRecommend&&!view.exporting?recommend(view.events,{from:TODAY,until:days[34],today:TODAY,holiday:day=>!!holidayName(day,state.holidays)}).filter(r=>r.end>=days[0]):[];
  view.all=[...view.events,...view.recs];
  const pieces=view.pieces=segments(view.all,days),boxes=view.boxes=[];
  ctx.setTransform(2,0,0,2,0,0);ctx.clearRect(0,0,1080,1350);ctx.drawImage(bg,0,0,1080,1350);
