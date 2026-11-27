@@ -57,7 +57,7 @@ export function settingWeekdays(events){
 
 // from~until 사이에서 오늘(today) 이후의 세팅 요일마다 추천을 1개씩 채웁니다.
 // 세팅은 하루에 한 곳만 하므로, 실제 일정이 시작하는 날과 공휴일(holiday)만 비웁니다.
-// 날마다 지점별 주기로 가장 늦어진(또는 가장 빨리 돌아오는) 지점을 고르고, 섹터는 세팅한 지 가장 오래된 곳입니다.
+// 날마다 이번 주에 아직 안 한 지점 중 주기상 가장 늦어진 지점을 고르고, 섹터는 세팅한 지 가장 오래된 곳입니다.
 export function recommend(events,{from,until,today,holiday=()=>false}){
  const start=from>today?from:today,branches=Object.keys(BRANCHES),weekdays=settingWeekdays(events);
  if(!weekdays.length)return [];
@@ -87,12 +87,19 @@ export function recommend(events,{from,until,today,holiday=()=>false}){
    const order=baseSectors(branch),sectors=order.filter(s=>!soon.has(s));
    if(!sectors.length)continue;
    sectors.sort((a,b)=>(last[a]??'')<(last[b]??'')?-1:(last[a]??'')>(last[b]??'')?1:order.indexOf(a)-order.indexOf(b));
-   const sector=sectors[0],since=last[sector]?Math.round((t-date(last[sector]))/DAY):null;
-   options.push({branch,sector,since,end,fits:d.fits,late:(t-d.due)/(d.interval*DAY)});
+   // 번호가 이어지는 섹터는 이어서 합니다. 예: 남천점 브라운1 다음 세팅은 브라운2
+   const prev=[...events,...picked].filter(e=>e.branch===branch&&e.start<day).sort((a,b)=>a.start.localeCompare(b.start)).at(-1);
+   const prevParts=prev?splitSector(prev.sector,branch):[],m=prevParts.length===1?prevParts[0].match(/^(.*?)(\d+)$/):null;
+   const follow=m?`${m[1]}${Number(m[2])+1}`:null;
+   const sector=follow&&sectors.includes(follow)?follow:sectors[0],since=last[sector]?Math.round((t-date(last[sector]))/DAY):null;
+   // 같은 주(월~일)에 이미 세팅한 지점은 되도록 피합니다.
+   const monday=t-((new Date(t).getUTCDay()+6)%7)*DAY,weekStart=iso(monday),weekEnd=iso(monday+6*DAY);
+   const sameWeek=[...events,...picked].some(e=>e.branch===branch&&e.start>=weekStart&&e.start<=weekEnd);
+   options.push({branch,sector,since,end,fits:d.fits,sameWeek,late:(t-d.due)/(d.interval*DAY)});
   }
   if(!options.length)continue;
-  // 이 요일에 세팅하던 지점 먼저 → 차례가 많이 지난 순 → 섹터가 오래된 순 → 지점 순서
-  options.sort((a,b)=>b.fits-a.fits||b.late-a.late||(b.since??Infinity)-(a.since??Infinity)||branches.indexOf(a.branch)-branches.indexOf(b.branch));
+  // 이번 주에 아직 안 한 지점 먼저 → 이 요일에 세팅하던 지점 → 차례가 많이 지난 순 → 섹터가 오래된 순 → 지점 순서
+  options.sort((a,b)=>a.sameWeek-b.sameWeek||b.fits-a.fits||b.late-a.late||(b.since??Infinity)-(a.since??Infinity)||branches.indexOf(a.branch)-branches.indexOf(b.branch));
   const o=options[0];
   picked.push({id:`rec:${o.branch}:${day}`,recommended:true,branch:o.branch,sector:o.sector,start:day,end:o.end,time:cycles[o.branch].time,note:cycles[o.branch].note,since:o.since});
  }
