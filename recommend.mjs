@@ -57,7 +57,7 @@ export function settingWeekdays(events){
 
 // from~until 사이에서 오늘(today) 이후의 세팅 요일마다 추천을 1개씩 채웁니다.
 // 세팅은 하루에 한 곳만 하므로, 실제 일정이 시작하는 날과 공휴일(holiday)만 비웁니다.
-// 날마다 이번 주에 아직 안 한 지점 중 주기상 가장 늦어진 지점을 고르고, 섹터는 세팅한 지 가장 오래된 곳입니다.
+// 같은 주에는 같은 지점을 두 번 추천하지 않습니다. 날마다 이번 주에 아직 안 한 지점 중 주기상 가장 늦어진 지점을 고르고, 섹터는 세팅한 지 가장 오래된 곳입니다.
 export function recommend(events,{from,until,today,holiday=()=>false}){
  const start=from>today?from:today,branches=Object.keys(BRANCHES),weekdays=settingWeekdays(events);
  if(!weekdays.length)return [];
@@ -92,14 +92,15 @@ export function recommend(events,{from,until,today,holiday=()=>false}){
    const prevParts=prev?splitSector(prev.sector,branch):[],m=prevParts.length===1?prevParts[0].match(/^(.*?)(\d+)$/):null;
    const follow=m?`${m[1]}${Number(m[2])+1}`:null;
    const sector=follow&&sectors.includes(follow)?follow:sectors[0],since=last[sector]?Math.round((t-date(last[sector]))/DAY):null;
-   // 같은 주(월~일)에 이미 세팅한 지점은 되도록 피합니다.
+   // 같은 주(월~일)에 이미 세팅한(실제·추천) 지점은 고르지 않습니다.
    const monday=t-((new Date(t).getUTCDay()+6)%7)*DAY,weekStart=iso(monday),weekEnd=iso(monday+6*DAY);
    const sameWeek=[...events,...picked].some(e=>e.branch===branch&&e.start>=weekStart&&e.start<=weekEnd);
-   options.push({branch,sector,since,end,fits:d.fits,sameWeek,late:(t-d.due)/(d.interval*DAY)});
+   if(sameWeek)continue;
+   options.push({branch,sector,since,end,fits:d.fits,late:(t-d.due)/(d.interval*DAY)});
   }
   if(!options.length)continue;
-  // 이번 주에 아직 안 한 지점 먼저 → 이 요일에 세팅하던 지점 → 차례가 많이 지난 순 → 섹터가 오래된 순 → 지점 순서
-  options.sort((a,b)=>a.sameWeek-b.sameWeek||b.fits-a.fits||b.late-a.late||(b.since??Infinity)-(a.since??Infinity)||branches.indexOf(a.branch)-branches.indexOf(b.branch));
+  // 이 요일에 세팅하던 지점 먼저 → 차례가 많이 지난 순 → 섹터가 오래된 순 → 지점 순서
+  options.sort((a,b)=>b.fits-a.fits||b.late-a.late||(b.since??Infinity)-(a.since??Infinity)||branches.indexOf(a.branch)-branches.indexOf(b.branch));
   const o=options[0];
   picked.push({id:`rec:${o.branch}:${day}`,recommended:true,branch:o.branch,sector:o.sector,start:day,end:o.end,time:cycles[o.branch].time,note:cycles[o.branch].note,since:o.since});
  }

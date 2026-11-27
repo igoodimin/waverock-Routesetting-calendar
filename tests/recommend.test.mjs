@@ -41,7 +41,7 @@ test('one per setting day across branches, skipping busy days and holidays',()=>
  const hist=[...bus,ev('남천점','레드','2026-10-07'),ev('서면점','해피','2026-10-14'),ev('남천점','화이트','2026-10-21'),ev('서면점','캐슬','2026-10-28'),ev('남천점','브라운1','2026-11-04')];
  const recs=recommend(hist,{from:'2026-11-10',until:'2026-11-30',today:'2026-11-10',holiday:d=>d==='2026-11-25'});
  assert.deepEqual(recs.map(r=>[r.start,r.branch]),[['2026-11-11','서면점'],['2026-11-16','부산대점'],['2026-11-18','남천점'],['2026-11-23','부산대점'],['2026-11-30','부산대점']]);
- // 같은 주에는 같은 지점을 되도록 반복하지 않음
+ // 같은 주에는 같은 지점을 반복하지 않음
  const weekly=recommend(hist,{from:'2026-11-10',until:'2027-01-31',today:'2026-11-10'});
  const keys=weekly.map(r=>{const t=Date.parse(r.start+'T00:00:00Z');const d=(new Date(t).getUTCDay()+6)%7;return new Date(t-d*86400000).toISOString().slice(0,10)+r.branch;});
  assert.equal(new Set(keys).size,keys.length);
@@ -54,6 +54,15 @@ test('numbered sectors follow in order',()=>{
  const hist=[ev('남천점','레드','2026-08-26'),ev('남천점','화이트','2026-09-02'),ev('남천점','브라운2','2026-09-09'),ev('남천점','브라운1','2026-09-16')];
  const recs=recommend(hist,{from:'2026-09-17',until:'2026-09-30',today:'2026-09-17'});
  assert.equal(recs[0].sector,'브라운2');
+});
+
+test('never the same branch twice in a week',()=>{
+ // 부산대점만 있으면 월·수 중 월요일만 추천하고 수요일은 비움
+ const two=[...bus,ev('부산대점','비숍','2026-11-04','2026-11-05'),ev('부산대점','아이스버그','2026-11-11','2026-11-12')];
+ const recs=recommend(two,{from:'2026-11-16',until:'2026-11-29',today:'2026-11-16'});
+ assert.deepEqual(recs.map(r=>r.start),['2026-11-16','2026-11-23']);
+ // 그 주에 실제 일정이 있으면 그 지점은 추천하지 않음
+ assert.deepEqual(recommend([...two,ev('부산대점','버터밀크','2026-11-20')],{from:'2026-11-16',until:'2026-11-22',today:'2026-11-16'}),[]);
 });
 
 test('drafts hold only that month and diff against real events',async()=>{
