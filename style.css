@@ -124,3 +124,27 @@ main{grid-template-columns:var(--wr-sidebar-w,280px) minmax(0,1fr)}
 @media(max-width:1100px){main{grid-template-columns:var(--wr-sidebar-w-mid,240px) minmax(0,1fr)}}
 main.settings-collapsed{grid-template-columns:40px minmax(0,1fr)}
 @media(max-width:1100px){.month-heading{flex-wrap:wrap}.month-actions{flex:1 1 auto}}
+/* 시안 A·B·C 탭과 비교 */
+.draft-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}
+.draft-tabs{display:flex;flex-wrap:wrap;gap:4px;background:var(--wr-soft,#ececec);border-radius:var(--wr-radius,8px);padding:4px}
+.draft-tabs button{padding:8px 12px;font-size:12px;background:transparent}
+.draft-tabs button[aria-selected="true"]{background:#fff;box-shadow:0 1px 3px #0002}
+.draft-tabs button.has-draft::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#e0ac1c;margin-left:6px;vertical-align:middle}
+.draft-actions{display:flex;flex-wrap:wrap;gap:6px}
+.draft-actions button{padding:8px 12px;font-size:12px}
+.draft-actions .primary{width:auto}
+.draft-message{margin:0 0 12px}.draft-message:empty{display:none}
+.calendar-views.compare{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}
+.calendar-views.compare[data-count="2"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+.draft-tools{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.draft-tools button{padding:8px 10px;font-size:12px}
+.draft-tools .primary{width:auto}
+.compare-panel.empty-draft .paper{opacity:.45}
+.compare-info{font-size:11px;line-height:1.6;color:var(--wr-sub,#6b6b6b);margin-top:10px}
+.compare-info p{margin:0 0 4px}.compare-info strong{color:var(--wr-ink,#222);margin-right:4px}
+.cycle-info{white-space:pre-line}
+.card-hit.recommended:hover{box-shadow:inset 0 0 0 2px #e0ac1c;background:#f8cf4326}
+.draft-diff{list-style:none;padding:0;margin:12px 0;font-size:13px;line-height:1.7;max-height:300px;overflow:auto}
+.draft-diff .added{color:#287338}.draft-diff .changed{color:#ad4800}.draft-diff .removed{color:var(--wr-danger,#b42318)}
+#draft-confirm-error{color:var(--wr-danger,#b42318);font-size:12px}
+@media(max-width:760px){.calendar-views.compare,.calendar-views.compare[data-count="2"]{grid-template-columns:minmax(0,1fr)}.compare-panel{width:100%}}

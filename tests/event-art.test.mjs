@@ -39,9 +39,9 @@ test('calendar renders background, event art, setting cards, then dates',async()
  const {readFile}=await import('node:fs/promises');const source=await readFile(new URL('../app.mjs',import.meta.url),'utf8');
  const body=source.slice(source.indexOf('function renderMonth(view){'),source.indexOf('\nfunction render(){'));
  const calls=[];const ctx={measureText(text){return {width:text.length*10};},save(){},restore(){},setTransform(){},clearRect(){},drawImage(){calls.push('background');},fillText(){calls.push('date');}};
- const render=new Function('calendarDays','segments','state','bg','drawArt','artImages','GRID','drawCard','holidayName','fitText','isEnglish','outputHoliday','drawKoreanFooter','marks',body+';return renderMonth;')(
- ()=>['2026-10-13'],()=>[{}],{events:[],art:[row],holidays:[]},{},()=>calls.push('art'),new Map(),{x:0,y:0,cw:100,rh:80},()=>calls.push('card'),()=>'',()=>{},false,()=> '',()=>{},{});
- render({year:2026,month:10,ctx,offset:1,overlay:{replaceChildren(){}}});
+ const render=new Function('calendarDays','segments','state','bg','drawArt','artImages','GRID','drawCard','holidayName','fitText','isEnglish','outputHoliday','drawKoreanFooter','marks','showRecommend','recommend','TODAY',body+';return renderMonth;')(
+ ()=>['2026-10-13'],()=>[{}],{events:[],art:[row],holidays:[]},{},()=>calls.push('art'),new Map(),{x:0,y:0,cw:100,rh:80},()=>calls.push('card'),()=>'',()=>{},false,()=> '',()=>{},{},false,()=>[],'2026-10-01');
+ render({year:2026,month:10,ctx,offset:1,events:[],overlay:{replaceChildren(){}}});
  assert.deepEqual(calls,['background','art','card','date']);
 });
 

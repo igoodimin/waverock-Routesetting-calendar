@@ -78,3 +78,39 @@ export async function writeMonthState(row,version){
  if(rows.length!==1)throw Error('다른 사용자가 월 상태를 변경했습니다. 최신 상태를 확인하고 다시 시도해 주세요.');
  return rows[0];
 }
+
+// 시안 A·B·C: 한 달에 시안마다 한 줄. events에는 그 달에 시작하는 일정 전체를 담습니다.
+export const DRAFT_SLOTS=['A','B','C'];
+export function validDraft(row){
+ if(!row||typeof row.id!=='string')return false;
+ const match=/^((?:19\d{2}|20\d{2}|21\d{2}|2200)-(?:0[1-9]|1[0-2])):([ABC])$/.exec(row.id);
+ return Boolean(match)&&row.month===match[1]&&row.slot===match[2]&&Array.isArray(row.events)&&row.events.length<=200&&
+  row.events.every(e=>validEvent(e)&&e.start.startsWith(row.month+'-'))&&new Set(row.events.map(e=>e.id)).size===row.events.length;
+}
+const draftBody=row=>({id:row.id,month:row.month,slot:row.slot,events:row.events.map(({version,...e})=>e)});
+export async function readDrafts(month){
+ const rows=await request(`month=eq.${encodeURIComponent(month)}&select=*&order=id`,'GET',undefined,'calendar_drafts');
+ if(!Array.isArray(rows)||!rows.every(row=>validDraft(row)&&Number.isInteger(row.version)&&row.version>0))throw Error('시안 데이터 형식을 확인해 주세요.');
+ return rows;
+}
+export async function writeDraft(row,version){
+ const body=draftBody(row);
+ if(!validDraft(body))throw Error('시안 일정을 확인해 주세요. 시안에는 그 달에 시작하는 일정만 넣을 수 있어요.');
+ const query=version===undefined?'':`id=eq.${encodeURIComponent(row.id)}&version=eq.${version}`;
+ const rows=await request(query,version===undefined?'POST':'PATCH',{...body,version:version===undefined?1:version+1},'calendar_drafts');
+ if(rows.length!==1)throw Error('다른 사용자가 이 시안을 바꿨습니다. 새로고침한 뒤 다시 시도해 주세요.');
+ return rows[0];
+}
+export async function removeDraft(id,version){
+ const rows=await request(`id=eq.${encodeURIComponent(id)}&version=eq.${version}`,'DELETE',undefined,'calendar_drafts');
+ if(rows.length!==1)throw Error('다른 사용자가 이 시안을 바꿨습니다. 새로고침한 뒤 다시 시도해 주세요.');
+}
+// 실제 일정(그 달) ↔ 시안 비교: 추가·수정·삭제 목록
+const DIFF_FIELDS=['branch','sector','start','end','time','note','sector_en','note_en','show_logo'];
+const diffField=(e,k)=>k==='show_logo'?e.show_logo!==false:(e[k]??'');
+export function draftDiff(real,draft){
+ const byId=new Map(real.map(e=>[e.id,e])),ids=new Set(draft.map(e=>e.id));
+ return {added:draft.filter(e=>!byId.has(e.id)),
+  changed:draft.filter(e=>byId.has(e.id)&&DIFF_FIELDS.some(k=>diffField(e,k)!==diffField(byId.get(e.id),k))).map(next=>({prev:byId.get(next.id),next})),
+  removed:real.filter(e=>!ids.has(e.id))};
+}
