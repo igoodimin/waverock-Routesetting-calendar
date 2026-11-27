@@ -135,11 +135,13 @@ function renderDraftBar(){
   if(mode==='drafts'&&DRAFT_SLOTS.some(draftRow))b.classList.add('has-draft');b.onclick=()=>setMode(mode);tabs.append(b);
  }
  const month=`${state.year}년 ${state.month}월`;
+ $('preview-instructions').textContent='카드를 클릭하면 수정할 수 있어요';
  if(state.mode==='real'){message.textContent='';return;}
  if(draftsReady===false){message.textContent='시안 저장 연결이 필요합니다. Supabase에 supabase/drafts.sql을 적용한 뒤 새로고침해 주세요.';return;}
  if(draftsMonth!==monthId()){message.textContent='시안을 불러오는 중…';return;}
  if(draftRow('A')&&draftRow('B')&&!draftRow('C'))actions.append(actionButton('+ 시안 추가',()=>copyDraft('C'),'primary'));
- message.textContent=`${month} 시안을 나란히 비교하고 바로 편집합니다. 날짜칸을 누르거나 드래그하면 추가, 카드를 누르면 수정합니다. 달력 아래 숫자는 달 마지막 날 기준 섹터별 세팅 후 지난 날수입니다. 실제 달력에는 '확정'을 눌러야 반영됩니다.`;
+ message.textContent='';
+ $('preview-instructions').textContent=`${month} 시안을 나란히 비교하고 바로 편집합니다. 날짜칸을 누르거나 드래그하면 추가, 카드를 누르면 수정합니다. 달력 아래 숫자는 달 마지막 날 기준 섹터별 세팅 후 지난 날수입니다. 실제 달력에는 '확정'을 눌러야 반영됩니다.`;
 }
 function setMode(mode){if(busy)return;state.mode=mode==='drafts'?'drafts':'real';render();}
 async function copyDraft(slot){
